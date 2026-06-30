@@ -38,3 +38,15 @@ jwt:
 app:
   security:
     max-admins: 5
+
+    data:
+      redis:
+        host: localhost
+        port: 6379
+
+    cache:
+      type: redis
+
+  # Custom Cache TTL Example
+  cache:
+    time-to-live: 600000ms

@@ -1,8 +1,5 @@
 package com.rajan.bookstore.exception;
 
-import org.springframework.http.HttpStatus;
-import org.springframework.web.bind.annotation.ResponseStatus;
-
 
 public class ResourceNotFoundException extends RuntimeException {
 
@@ -12,9 +9,13 @@ public class ResourceNotFoundException extends RuntimeException {
 }
 // now will get  clean error response
 /*
-       {
-        "message": "Book not found",
-        "status": 404
-        }
+ {
+  "timestamp": "2026-05-25T13:40:12.890",
+  "status": 404,
+  "error": "Resource Not Found",
+  "message": "Book not found with ID: 9999",
+  "path": "/api/v1/books/9999",
+  "validationErrors": null
+ }
 
  */

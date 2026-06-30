@@ -24,14 +24,14 @@ public class OpenApiConfig {
         return new OpenAPI()
                 //  Project Information
                 .info(new Info()
-                        .title("Bookstore Management System API")
+                        .title("\uD83D\uDCDA Bookstore Management System API")
                         .version("1.0")
                         .description("RESTful API for an online bookstore. " +
                                 "Note: Protected operations return 401 to trigger the Registration Panel.")
                         .contact(new Contact()
                                 .name("Rajan Gupta")
                                 .email("rajangupta99209119@gmail.com")
-                                .url("https://github.com/gupta24rajan"))
+                                .url("https://www.linkedin.com/in/rajan-gupta-64a932287/"))
                 )
                 //  Server Configuration
                 .servers(List.of(
@@ -40,12 +40,12 @@ public class OpenApiConfig {
                                 .description("Local Development Server")
                 ))
                 //  Defined Tags (Organizes UI Sections)
-                .tags(List.of(
-                        new Tag().name("Authentication APIs").description("Register or Login to get access tokens"),
-                        new Tag().name("Books APIs").description("Operations related to managing books in the bookstore"),
-                        new Tag().name("Orders APIs").description("Operations related to customer purchases and order tracking (Requires Registration)"),
-                        new Tag().name("Review APIs").description("Endpoints for book ratings and customer feedback management")
-                ))
+//                .tags(List.of(
+//                        new Tag().name("Authentication & Security").description("Endpoints for user registration and JWT login"),
+//                        new Tag().name("Book Management").description("Admin and Public operations for browsing and updating books"),
+//                        new Tag().name("Customer Reviews").description("Operations for handling ratings and reviews"),
+//                        new Tag().name("Order Operations").description("Lifecycle management of client purchases")
+//                ))
                 //  JWT Security
                 .addSecurityItem(new SecurityRequirement().addList(securitySchemeName))
                 .components(new Components()
@@ -54,6 +54,7 @@ public class OpenApiConfig {
                                         .name(securitySchemeName)
                                         .type(SecurityScheme.Type.HTTP)
                                         .scheme("bearer")
-                                        .bearerFormat("JWT")));
+                                        .bearerFormat("JWT")
+                                        .description("Enter your JWT token in the format: Bearer <your_token>")));
     }
 }

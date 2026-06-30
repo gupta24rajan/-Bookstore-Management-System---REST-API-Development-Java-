@@ -1,15 +1,16 @@
 package com.rajan.bookstore.service;
 
 import com.rajan.bookstore.dto.BookRequest;
+import com.rajan.bookstore.dto.BookResponse;
 import com.rajan.bookstore.entity.Book;
 import com.rajan.bookstore.exception.ResourceNotFoundException;
+import com.rajan.bookstore.mapper.BookMapper;
 import com.rajan.bookstore.repository.BookRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
-import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
@@ -18,73 +19,106 @@ import java.util.List;
 public class BookServiceImpl implements BookService {
 
     private final BookRepository bookRepository;
+    private final BookMapper bookMapper; // Injecting the modern structural mapper
 
     @Override
-    public Book addBook(BookRequest request) {
-
-        Book book = Book.builder()
-                .title(request.getTitle())
-                .author(request.getAuthor())
-                .genre(request.getGenre())
-                .isbn(request.getIsbn())
-                .description(request.getDescription())
-                .imageUrl(request.getImageUrl())
-                .price(request.getPrice())
-                .stockQuantity(request.getStock())
-                .build();
-
-        return bookRepository.save(book);
+    @Transactional
+    public BookResponse addBook(BookRequest request) {
+        // Use mapper to convert DTO to Entity cleanly
+        Book book = bookMapper.toEntity(request);
+        Book savedBook = bookRepository.save(book);
+        return bookMapper.toResponse(savedBook);
     }
 
     @Override
-    public List<Book> getAllBooks() {
-        return bookRepository.findAll();
+    @Transactional(readOnly = true)
+    public List<BookResponse> getAllBooks() {
+        // Maps all active books from entity list to record list
+        return bookRepository.findAll().stream()
+                .map(bookMapper::toResponse)
+                .toList();
     }
 
     @Override
-    public Book getBookById(Long id) {
-
-        return bookRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Book not found"));
-    }
-
-    @Override
-    public void deleteBook(Long id) {
-
+    @Transactional(readOnly = true)
+    public BookResponse getBookById(Long id) {
         Book book = bookRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Book not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Book not found with ID: " + id));
+        return bookMapper.toResponse(book);
+    }
 
+    @Override
+    @Transactional
+    public BookResponse updateBook(Long id, BookRequest request) {
+        Book book = bookRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Book not found with ID: " + id));
+
+        // Mutate fields via record methods safely
+        book.setTitle(request.title());
+        book.setAuthor(request.author());
+        book.setPrice(request.price());
+        book.setStockQuantity(request.stock());
+        book.setGenre(request.genre());
+        book.setIsbn(request.isbn());
+        book.setDescription(request.description());
+        book.setImageUrl(request.imageUrl());
+
+        Book updatedBook = bookRepository.save(book);
+        return bookMapper.toResponse(updatedBook);
+    }
+
+    @Override
+    @Transactional
+    public void deleteBook(Long id) {
+        Book book = bookRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Book not found with ID: " + id));
+
+        // This automatically triggers soft delete via @SQLDelete under the hood
         bookRepository.delete(book);
     }
 
     @Override
-    public Book updateBook(Long id, BookRequest request) {
-
-        Book book = bookRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Book not found"));
-
-        book.setTitle(request.getTitle());
-        book.setAuthor(request.getAuthor());
-        book.setPrice(request.getPrice());
-        book.setStockQuantity(request.getStock());
-        book.setGenre(request.getGenre());
-        book.setIsbn(request.getIsbn());
-        book.setDescription(request.getDescription());
-        book.setImageUrl(request.getImageUrl());
-        return bookRepository.save(book);
+    @Transactional(readOnly = true)
+    public Page<BookResponse> getAllBooks(Pageable pageable) {
+        // Maps Page<Book> to Page<BookResponse> cleanly
+        return bookRepository.findAll(pageable)
+                .map(bookMapper::toResponse);
     }
 
     @Override
-    public Page<Book> getAllBooks(int page, int size) {
-        // Sorting yahan hardcode ya parameter se handle hogi
-        Pageable pageable = PageRequest.of(page, size, Sort.by("title"));
-        return bookRepository.findAll(pageable);
+    @Transactional(readOnly = true)
+    public Page<BookResponse> searchBooks(String title, Pageable pageable) {
+        // Filters only active records and wraps with custom response envelope
+        return bookRepository.findByTitleContainingIgnoreCase(title, pageable)
+                .map(bookMapper::toResponse);
+    }
+
+    // ==========================================
+    // RECYCLE BIN / SOFT DELETE IMPLEMENTATION
+    // ==========================================
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<BookResponse> getRecycleBin() {
+        return bookRepository.findTrashAll().stream()
+                .map(bookMapper::toResponse)
+                .toList();
     }
 
     @Override
-    public Page<Book> searchBooks(String title, int page, int size) {
-        Pageable pageable = PageRequest.of(page, size, Sort.by("title"));
-        return bookRepository.findByTitleContainingIgnoreCase(title, pageable);
-    }
+    @Transactional
+    public BookResponse restoreBook(Long id) {
+        // Double check item exists inside the soft-deleted collection state
+        bookRepository.findTrashById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Book not found in Trash with ID: " + id));
 
+        // Perform native modifications state change
+        bookRepository.restoreById(id);
+
+        // Fetch back active element instance to render return response mapping
+        Book restoredBook = bookRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Operational error syncing state restore"));
+
+        return bookMapper.toResponse(restoredBook);
+    }
 }

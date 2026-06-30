@@ -4,6 +4,8 @@ import com.fasterxml.jackson.annotation.JsonManagedReference;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.persistence.*;
 import lombok.*;
+import org.hibernate.annotations.SQLDelete;
+import org.hibernate.annotations.SQLRestriction;
 
 import java.util.List;
 
@@ -14,7 +16,8 @@ import java.util.List;
 @AllArgsConstructor
 @Table(name = "books")
 @Builder
-
+@SQLDelete(sql = "UPDATE books SET deleted = true WHERE id = ?")
+@SQLRestriction("deleted = false")
 public class Book {
 
     @Id

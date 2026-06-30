@@ -1,10 +1,12 @@
 package com.rajan.bookstore.service;
 
+import com.rajan.bookstore.dto.OrderItemResponse;
 import com.rajan.bookstore.dto.OrderRequest;
 import com.rajan.bookstore.dto.OrderResponse;
 import com.rajan.bookstore.entity.*;
 import com.rajan.bookstore.repository.*;
 import com.rajan.bookstore.exception.ResourceNotFoundException;
+import com.rajan.bookstore.mapper.OrderMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -16,7 +18,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
-import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -25,6 +26,7 @@ public class OrderServiceImpl implements OrderService {
     private final OrderRepository orderRepository;
     private final BookRepository bookRepository;
     private final UserRepository userRepository;
+    private final OrderMapper orderMapper; // Injecting the optimized structural mapper
 
     @Override
     @Transactional
@@ -44,6 +46,8 @@ public class OrderServiceImpl implements OrderService {
 
         double total = 0;
 
+        // Note: Agar aapka OrderRequest abhi bhi regular POJO class hai toh getters chalenge,
+        // agar wo bhi Record hai toh itemReq.bookId() use hoga.
         for (OrderRequest.OrderItemRequest itemReq : request.getItems()) {
             Book book = bookRepository.findById(itemReq.getBookId())
                     .orElseThrow(() -> new ResourceNotFoundException("Book not found ID: " + itemReq.getBookId()));
@@ -70,45 +74,34 @@ public class OrderServiceImpl implements OrderService {
         }
 
         order.setTotalPrice(total);
-        return mapToResponse(orderRepository.save(order));
+        Order savedOrder = orderRepository.save(order);
+        return orderMapper.toResponse(savedOrder);
     }
 
     @Override
+    @Transactional(readOnly = true)
     public Page<OrderResponse> getAllOrders(int page, int size) {
         Pageable pageable = PageRequest.of(page, size, Sort.by("orderDate").descending());
-        return orderRepository.findAll(pageable).map(this::mapToResponse);
+        // Clean dynamic mapping from Entity Page to Record Page using mapper component
+        return orderRepository.findAll(pageable).map(orderMapper::toResponse);
     }
 
     @Override
+    @Transactional(readOnly = true)
     public OrderResponse getOrderById(Long id) {
+        // Optimized Single database fetch intercepting N+1 graph loads
         Order order = orderRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Order not found ID: " + id));
-        return mapToResponse(order);
+        return orderMapper.toResponse(order);
     }
 
     @Override
+    @Transactional
     public OrderResponse updateOrderStatus(Long id, String status) {
         Order order = orderRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Order not found ID: " + id));
         order.setStatus(status.toUpperCase());
-        return mapToResponse(orderRepository.save(order));
-    }
-
-    private OrderResponse mapToResponse(Order order) {
-        return OrderResponse.builder()
-                .id(order.getId())
-                .customerName(order.getCustomerName())
-                .email(order.getEmail())
-                .status(order.getStatus())
-                .totalPrice(order.getTotalPrice())
-                .orderDate(order.getOrderDate())
-                .items(order.getOrderItems().stream().map(item ->
-                        OrderResponse.OrderItemResponse.builder()
-                                .bookTitle(item.getBook().getTitle())
-                                .quantity(item.getQuantity())
-                                .price(item.getPrice())
-                                .build()
-                ).collect(Collectors.toList()))
-                .build();
+        Order updatedOrder = orderRepository.save(order);
+        return orderMapper.toResponse(updatedOrder);
     }
 }

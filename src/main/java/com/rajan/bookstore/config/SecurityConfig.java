@@ -32,6 +32,7 @@ public class SecurityConfig {
         return http
                 .csrf(csrf -> csrf.disable())
                 .authorizeHttpRequests(auth -> auth
+                        // 1. Public Auth & Swagger Endpoints
                         .requestMatchers(
                                 "/api/register",
                                 "/api/login",
@@ -41,16 +42,19 @@ public class SecurityConfig {
                                 "/swagger-ui.html"
                         ).permitAll()
 
+                        // 2. Public Read Endpoints (GET requests)
                         .requestMatchers(HttpMethod.GET, "/api/v1/books/**").permitAll()
-
                         .requestMatchers(HttpMethod.GET, "/api/v1/reviews/**").permitAll()
 
-                        .requestMatchers("/api/v1/books/**").authenticated()
+                        // 3. Admin-only Book Mutations (POST, PUT, DELETE, etc.)
+                        .requestMatchers("/api/v1/books/**").hasRole("ADMIN")
 
-                        .requestMatchers("/api/v1/orders/**").authenticated()
+                        // 4. Customer-only Order & Review Mutations (POST, PUT, DELETE, etc.)
+                        // Since GET reviews is already permitted above, any other method hitting this path requires CUSTOMER
+                        .requestMatchers("/api/v1/orders/**").hasRole("CUSTOMER")
+                        .requestMatchers("/api/v1/reviews/**").hasRole("CUSTOMER")
 
-                        .requestMatchers("/api/v1/reviews/**").authenticated()
-
+                        // 5. Catch-all for any other secure endpoints
                         .anyRequest().authenticated()
                 )
                 .exceptionHandling(exception -> exception

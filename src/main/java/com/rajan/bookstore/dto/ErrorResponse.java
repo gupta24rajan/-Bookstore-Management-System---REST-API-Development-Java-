@@ -1,11 +1,13 @@
 package com.rajan.bookstore.dto;
 
-import lombok.AllArgsConstructor;
-import lombok.Data;
+import java.time.LocalDateTime;
+import java.util.Map;
 
-@Data
-@AllArgsConstructor
-public class ErrorResponse {
-    private String message;
-    private int status;
-}
+public record ErrorResponse(
+        LocalDateTime timestamp,
+        int status,
+        String error,
+        String message,
+        String path,
+        Map<String, String> validationErrors // Field-specific constraint violations ko capture karne ke liye
+) {}
